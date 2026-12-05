@@ -16,3 +16,4 @@ Thumbs.db
 !plantillas-fuente/**
 !referencia/**
 !public/plantillas/**
+*.patch
