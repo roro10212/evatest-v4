@@ -1,0 +1,577 @@
+diff --git a/.gitignore b/.gitignore
+index 2f28084..e085bf3 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,6 +1,4 @@
+ node_modules/
+-cd 'D:/miweb/evatest-final/evatest-v4.0-INFORME-EXTENSO'
+-env/
+ env/
+ __pycache__/
+ dist/
+@@ -13,3 +11,8 @@ build/
+ Thumbs.db
+ *.docx
+ *.pdf
++
++# Los .docx/.pdf se ignoran, salvo las plantillas oficiales del proyecto
++!plantillas-fuente/**
++!referencia/**
++!public/plantillas/**
+diff --git a/index.html b/index.html
+index 8ebdd30..a4099aa 100644
+--- a/index.html
++++ b/index.html
+@@ -8,6 +8,5 @@
+ <body>
+   <div id="root"></div>
+   <script type="module" src="/src/main.jsx"></script>
+-  <script type="module" src="/src/pie-boot.jsx"></script>
+   </body>
+ </html>
+diff --git a/netlify.toml b/netlify.toml
+new file mode 100644
+index 0000000..df9f053
+--- /dev/null
++++ b/netlify.toml
+@@ -0,0 +1,8 @@
++[build]
++  command = "npm run build"
++  publish = "dist"
++
++[[redirects]]
++  from = "/*"
++  to = "/index.html"
++  status = 200
+diff --git a/src/components/GeneradorInformes.jsx.backup b/respaldo/GeneradorInformes.jsx.backup
+similarity index 100%
+rename from src/components/GeneradorInformes.jsx.backup
+rename to respaldo/GeneradorInformes.jsx.backup
+diff --git a/src/components/GeneradorInformes_OLD.jsx b/respaldo/GeneradorInformes_OLD.jsx
+similarity index 100%
+rename from src/components/GeneradorInformes_OLD.jsx
+rename to respaldo/GeneradorInformes_OLD.jsx
+diff --git a/src/components/GeneradorInformes_v3.3.0_ORIGINAL.jsx b/respaldo/GeneradorInformes_v3.3.0_ORIGINAL.jsx
+similarity index 100%
+rename from src/components/GeneradorInformes_v3.3.0_ORIGINAL.jsx
+rename to respaldo/GeneradorInformes_v3.3.0_ORIGINAL.jsx
+diff --git a/fix-pie.cjs b/respaldo/fix-pie.cjs
+similarity index 100%
+rename from fix-pie.cjs
+rename to respaldo/fix-pie.cjs
+diff --git a/index.html.bak b/respaldo/index.html.bak
+similarity index 100%
+rename from index.html.bak
+rename to respaldo/index.html.bak
+diff --git a/instalar-pie.sh b/respaldo/instalar-pie.sh
+similarity index 100%
+rename from instalar-pie.sh
+rename to respaldo/instalar-pie.sh
+diff --git a/pie-patch.cjs b/respaldo/pie-patch.cjs
+similarity index 100%
+rename from pie-patch.cjs
+rename to respaldo/pie-patch.cjs
+diff --git a/src/App.jsx b/src/App.jsx
+index cd68c69..b205fda 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -5,8 +5,21 @@ import DiagnosticoTab from './components/DiagnosticoTab';
+ import ProfesionalTab from './components/ProfesionalTab';
+ import ResultadosTab from './components/ResultadosTab';
+ import PruebasPedagogicasTab from './components/PruebasPedagogicasTab';
++import DocumentosPie from './documentos-pie/DocumentosPie';
+ import './styles/App.css';
+ 
++// Adaptador: Documentos PIE lee los datos de las demás pestañas
++function DocumentosPieTab({ data, datosIdentificacion, datosDiagnostico, datosProfesional }) {
++  return (
++    <DocumentosPie
++      identificacion={datosIdentificacion}
++      diagnostico={datosDiagnostico}
++      profesional={datosProfesional}
++      resultados={data}
++    />
++  );
++}
++
+ function App() {
+   const [activeTab, setActiveTab] = useState(0);
+   const {
+@@ -25,7 +38,8 @@ function App() {
+     { id: 1, name: 'Diagnóstico', component: DiagnosticoTab, dataKey: 'diagnostico', updateFn: updateDiagnostico },
+     { id: 2, name: 'Profesional', component: ProfesionalTab, dataKey: 'profesional', updateFn: updateProfesional },
+     { id: 3, name: 'Pruebas Pedagógicas', component: PruebasPedagogicasTab, dataKey: 'pruebasPedagogicas', updateFn: updatePruebasPedagogicas },
+-    { id: 4, name: 'Resultados', component: ResultadosTab, dataKey: 'resultados', updateFn: updateResultados }
++    { id: 4, name: 'Resultados', component: ResultadosTab, dataKey: 'resultados', updateFn: updateResultados },
++    { id: 5, name: 'Documentos PIE', component: DocumentosPieTab, dataKey: 'resultados', updateFn: updateResultados }
+   ];
+ 
+   const handleNextTab = () => {
+diff --git a/src/PieHost.jsx b/src/PieHost.jsx
+deleted file mode 100644
+index 188753b..0000000
+--- a/src/PieHost.jsx
++++ /dev/null
+@@ -1,109 +0,0 @@
+-import React, { useState, useEffect, useRef, useCallback } from 'react';
+-import DocumentosPie from './documentos-pie/DocumentosPie.jsx';
+-
+-const LEER = () => {
+-  try {
+-    const s = JSON.parse(localStorage.getItem('evatest_pie_v1') || 'null');
+-    return { casos: s?.casos?.length || 0, activo: s?.casos?.find((c) => c.id === s.activoId)?.estudiante?.nombre || '' };
+-  } catch { return { casos: 0, activo: '' }; }
+-};
+-
+-class Limite extends React.Component {
+-  constructor(p) { super(p); this.state = { err: null }; }
+-  static getDerivedStateFromError(err) { return { err }; }
+-  componentDidCatch(err, info) { console.error('[Documentos PIE]', err, info); }
+-  render() {
+-    if (!this.state.err) return this.props.children;
+-    return (
+-      <div className="ph-falla">
+-        <div className="ph-falla-card">
+-          <span className="ph-falla-tag">Error del módulo</span>
+-          <h2>Documentos PIE no pudo iniciarse</h2>
+-          <p>Su aplicación EVATEST y sus datos siguen intactos. Cierre esta ventana y revise el archivo indicado.</p>
+-          <pre>{String(this.state.err?.message || this.state.err)}</pre>
+-          <div className="ph-falla-acc">
+-            <button className="ph-btn ph-btn-primary" onClick={() => this.setState({ err: null })}>Reintentar</button>
+-            <button className="ph-btn" onClick={this.props.onCerrar}>Cerrar</button>
+-          </div>
+-        </div>
+-      </div>
+-    );
+-  }
+-}
+-
+-export default function PieHost() {
+-  const [abierto, setAbierto] = useState(false);
+-  const [info, setInfo] = useState(LEER);
+-  const [visto, setVisto] = useState(() => localStorage.getItem('evatest_pie_visto') === '1');
+-  const lanzaRef = useRef(null);
+-
+-  useEffect(() => {
+-    const t = setInterval(() => setInfo(LEER()), abierto ? 4000 : 12000);
+-    const onStorage = () => setInfo(LEER());
+-    window.addEventListener('storage', onStorage);
+-    return () => { clearInterval(t); window.removeEventListener('storage', onStorage); };
+-  }, [abierto]);
+-
+-  const abrir = useCallback(() => {
+-    setAbierto(true); setVisto(true);
+-    localStorage.setItem('evatest_pie_visto', '1');
+-  }, []);
+-  const cerrar = useCallback(() => { setAbierto(false); setTimeout(() => lanzaRef.current?.focus(), 40); }, []);
+-
+-  useEffect(() => {
+-    if (!abierto) return;
+-    const prev = document.body.style.overflow;
+-    document.body.style.overflow = 'hidden';
+-    const h = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); } };
+-    window.addEventListener('keydown', h, true);
+-    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', h, true); };
+-  }, [abierto, cerrar]);
+-
+-  useEffect(() => {
+-    const h = (e) => {
+-      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'd') { e.preventDefault(); abierto ? cerrar() : abrir(); }
+-    };
+-    window.addEventListener('keydown', h);
+-    return () => window.removeEventListener('keydown', h);
+-  }, [abierto, abrir, cerrar]);
+-
+-  return (
+-    <>
+-      {!abierto && (
+-        <button ref={lanzaRef} className={`ph-lanza ${visto ? '' : 'ph-nuevo'}`} onClick={abrir}
+-          title="Abrir Documentos PIE (Ctrl+Alt+D)" aria-label="Abrir Documentos PIE">
+-          <span className="ph-lanza-ico" aria-hidden="true">
+-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+-              <path d="M6 2h9l5 5v15H6z" /><path d="M14 2v6h6" /><path d="M9 13h7M9 17h5" />
+-            </svg>
+-          </span>
+-          <span className="ph-lanza-txt">
+-            <b>Documentos PIE</b>
+-            <em>{info.casos ? `${info.casos} caso${info.casos > 1 ? 's' : ''}${info.activo ? ' · ' + info.activo.split(' ')[0] : ''}` : 'Decreto 170/2010'}</em>
+-          </span>
+-          <span className="ph-lanza-kbd">Ctrl+Alt+D</span>
+-        </button>
+-      )}
+-      {abierto && (
+-        <div className="ph-overlay" role="dialog" aria-modal="true" aria-label="Documentos PIE">
+-          <div className="ph-barra">
+-            <span className="ph-marca">EVATEST</span>
+-            <span className="ph-sep" />
+-            <span className="ph-titulo">Documentos PIE</span>
+-            <span className="ph-nota">Datos locales · nada se envía a servidores</span>
+-            <span className="ph-flex1" />
+-            <button className="ph-btn ph-btn-cerrar" onClick={cerrar} autoFocus>
+-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+-              Volver a EVATEST <kbd>Esc</kbd>
+-            </button>
+-          </div>
+-          <div className="ph-lienzo">
+-            <Limite onCerrar={cerrar}>
+-              <DocumentosPie />
+-            </Limite>
+-          </div>
+-        </div>
+-      )}
+-    </>
+-  );
+-}
+diff --git a/src/documentos-pie/DocumentosPie.jsx b/src/documentos-pie/DocumentosPie.jsx
+index c9e76a9..5d4f3f2 100644
+--- a/src/documentos-pie/DocumentosPie.jsx
++++ b/src/documentos-pie/DocumentosPie.jsx
+@@ -1,6 +1,8 @@
+ import React, { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } from 'react';
+ import JSZip from 'jszip';
+ import { saveAs } from 'file-saver';
++import { adaptarResultados } from './resultadosEvatest';
++import { aplicarEvatest, hayDatosEvatest, estudianteEvatest } from './desdeEvatest';
+ import './documentos-pie.css';
+ 
+ /* ============ HELPERS Y ESTADO ============ */
+@@ -232,7 +234,7 @@ function casoDemo(fijos) {
+   return c;
+ }
+ const KEY = 'evatest_pie_v3';
+-const storeInit = () => { const d = casoDemo(FIJOS); return { casos: [d], activoId: d.id, anonim: false, fijos: FIJOS }; };
++const storeInit = () => { const d = casoNuevo(FIJOS); return { casos: [d], activoId: d.id, anonim: false, fijos: FIJOS }; };
+ function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s?.casos?.length) return storeInit(); s.fijos = s.fijos || FIJOS; return s; } catch { return storeInit(); } }
+ function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
+ function mask(txt, c) {
+@@ -260,17 +262,6 @@ const txtSalida = (c, anonim) => Object.fromEntries(Object.entries(c.txt || {}).
+ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+ const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+ const lis = (a) => { const x = a.filter(Boolean); return !x.length ? '' : x.length === 1 ? x[0] : x.slice(0, -1).join(', ') + ' y ' + x[x.length - 1]; };
+-function adaptar(resultados, tareas) {
+-  const out = { lectura: null, escritura: null, matematica: null, ok: false };
+-  const pick = (a) => { const s = resultados?.[a] ?? resultados?.pruebas?.[a] ?? tareas?.[a] ?? null;
+-    if (!s) return null; if (typeof s === 'string') return { texto: s }; if (typeof s !== 'object') return null;
+-    const parts = [];
+-    for (const k of ['resumen', 'texto', 'nivel', 'nivelLector', 'precision', 'velocidad', 'comprension', 'puntaje', 'logros', 'desafios']) {
+-      const v = s[k]; if (v == null || v === '') continue; parts.push(`${k}: ${Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? JSON.stringify(v) : v}`); }
+-    return parts.length ? { texto: parts.join('. ') } : null; };
+-  try { for (const a of ['lectura', 'escritura', 'matematica']) { out[a] = pick(a); if (out[a]) out.ok = true; } } catch {}
+-  return out;
+-}
+ function ctx(c, res) {
+   const nom = c.est.social?.trim() || first(c.est.nombre) || P('nombre del estudiante');
+   const chips = (a) => { const s = c.chk?.[a] || { F: [], D: [] }; return { F: s.F.map((i) => chipById(i)?.txt).filter(Boolean), D: s.D.map((i) => chipById(i)?.txt).filter(Boolean) }; };
+@@ -984,11 +975,13 @@ function PasoPruebas() {
+   const pct = k.ev.paciT ? Math.round((+k.ev.paciL || 0) / +k.ev.paciT * 100) : 0;
+   const togIns = (id) => c.mut('ins', k.ins.some((i) => i.id === id) ? k.ins.filter((i) => i.id !== id) : [...k.ins, { id, fecha: '' }]);
+   return <div className="paso">
+-    <Sec titulo="Resultados de pruebas (props resultados / analisisTareas)">
+-      {r.ok ? <div className="g3">{['lectura', 'escritura', 'matematica'].map((a) => <div key={a} className={`prueba ${r[a] ? 'on' : ''}`}>
+-        <div className="apoh"><b>{a === 'matematica' ? 'Matemática' : a[0].toUpperCase() + a.slice(1)}</b><Pill c={r[a] ? 'ver' : 'gri'}>{r[a] ? 'detectado' : 'sin datos'}</Pill></div>
+-        <p>{r[a]?.texto || 'Se complementará con chips y evidencias.'}</p></div>)}</div>
+-        : <div className="aviso av-i"><I n="warn" /><span>No se reciben resultados externos. El módulo funciona igual con checklists, pauta y evidencias; al conectar las props alimentan IV a) del Psicopedagógico y II.3 del FU DEA.</span></div>}
++    <Sec titulo="Resultados de las pruebas (pestaña Resultados de EVATEST)">
++      {r.ok ? <>
++        <div className="g3">{['lectura', 'escritura', 'matematica'].map((a) => <div key={a} className={`prueba ${r[a] ? 'on' : ''}`}>
++          <div className="apoh"><b>{a === 'matematica' ? 'Matemática' : a[0].toUpperCase() + a.slice(1)}</b><Pill c={r[a] ? 'ver' : 'gri'}>{r[a] ? 'detectado' : 'sin datos'}</Pill></div>
++          <p>{r[a]?.texto || 'Se complementará con chips y evidencias.'}</p></div>)}</div>
++        <div className="hint" style={{ marginTop: 10 }}>{r.areas.map((a) => <div key={a.clave}>{a.area} · {a.sub}: {a.obtenido}/{a.ideal} ({a.pct.toFixed(1).replace('.', ',')}% · {a.nivel})</div>)}</div>
++      </> : <div className="aviso av-i"><I n="warn" /><span>Aún no hay resultados de pruebas en EVATEST (o no marcaste pruebas aplicadas). Ingresa los puntajes en la pestaña Resultados y vuelve: alimentarán IV a) del Psicopedagógico y II.3 del FU.</span></div>}
+     </Sec>
+     <Sec titulo="Evidencias numéricas (solo se redacta lo ingresado)" copiar={() => c.copyCampos(['ev.min', 'ev.paciL', 'ev.paciT', 'ev.notas', 'ev.citadas', 'ev.asistidas', 'ev.horas', 'ev.asis'], 'Evidencias')}>
+       <div className="g3">
+@@ -1243,7 +1236,8 @@ export default function DocumentosPie(props) {
+   const sesion = useRef({});
+   const borrado = useRef(null);
+   const caso = store.casos.find((c) => c.id === store.activoId) || store.casos[0];
+-  const res = useMemo(() => adaptar(props.resultados, props.analisisTareas), [props.resultados, props.analisisTareas]);
++  const res = useMemo(() => adaptarResultados(props.resultados), [props.resultados]);
++  const datosEv = useMemo(() => ({ identificacion: props.identificacion, diagnostico: props.diagnostico, profesional: props.profesional }), [props.identificacion, props.diagnostico, props.profesional]);
+   const docs = useMemo(() => (caso ? docsDe(caso) : []), [caso?.dx?.ids]);
+ 
+   const toast = useCallback((msg, tipo = '', accion = null) => { const id = uid();
+@@ -1272,6 +1266,20 @@ export default function DocumentosPie(props) {
+   const regen = (k) => { mut(`txt.${k}`, { ...(caso.txt?.[k] || {}), v: redactar(k, caso, res), manual: false }); toast('Texto regenerado'); };
+   const comp = (id) => completitud(caso, id);
+ 
++  // ---- datos de EVATEST ----
++  const setCaso = useCallback((fn) => { setOk(false); setStore((s) => ({ ...s, casos: s.casos.map((c) => (c.id === s.activoId ? { ...fn(c), updatedAt: Date.now() } : c)) })); }, []);
++  const traer = (sobrescribir) => {
++    if (!hayDatosEvatest(datosEv)) { toast('EVATEST no tiene datos aún: completa la pestaña Identificación.', 'warn'); return; }
++    const ev = estudianteEvatest(datosEv), act = (caso.est.nombre || '').trim().toLowerCase();
++    const distinto = (caso.est.rut && ev.rut && caso.est.rut.replace(/\D/g, '') !== ev.rut.replace(/\D/g, '')) || (!caso.est.rut && act && ev.nombre.toLowerCase() !== act);
++    if (sobrescribir && distinto && !window.confirm(`El caso activo es «${caso.est.nombre}» y EVATEST tiene a «${ev.nombre}». ¿Reemplazar los datos del caso por los de EVATEST?`)) return;
++    setCaso((c) => aplicarEvatest(c, datosEv, sobrescribir));
++    toast(sobrescribir ? 'Datos de EVATEST copiados al caso.' : 'Caso completado con los datos de EVATEST.');
++  };
++  const cargarDemo = () => { const d = casoDemo(store.fijos); setStore((s) => ({ ...s, casos: [d, ...s.casos], activoId: d.id })); setPaso(0); toast('Caso de ejemplo cargado (datos ficticios).'); };
++  // Al abrir el módulo: si el caso activo está vacío y EVATEST ya tiene un estudiante, lo completa solo.
++  useEffect(() => { if (!caso.est.nombre && hayDatosEvatest(datosEv)) { setCaso((c) => aplicarEvatest(c, datosEv, false)); toast('Datos traídos desde EVATEST.'); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
++
+   const ejecutar = async (targets) => { setExp(true);
+     try { const sal = salida(caso, store.anonim); sal.txt = txtSalida(caso, store.anonim);
+       if (targets.length === 1) { const r = await blobDoc(targets[0], sal, sesion.current); bajar(r.blob, r.nombre);
+@@ -1330,6 +1338,7 @@ export default function DocumentosPie(props) {
+         <span className="flex1" />
+         <span className="saved"><I n="check" s={13} />{ok ? 'Guardado local' : 'Guardando…'}</span>
+         <button className={`anon ${store.anonim ? 'on' : ''}`} onClick={() => setAnonim(!store.anonim)} aria-pressed={store.anonim} title="Ctrl+Alt+A"><I n="shield" />{store.anonim ? 'Anonimizado ON' : 'Anonimizar'}</button>
++        <Btn ic="redo" onClick={() => traer(true)} title="Copia al caso los datos de las pestañas Identificación, Diagnóstico y Profesional">Traer de EVATEST</Btn>
+         <Btn ic="map" onClick={() => setMod({ tipo: 'mapa' })}>Mapa de campos</Btn>
+         <Btn ic="help" onClick={() => setMod({ tipo: 'ayuda' })} aria-label="Ayuda" />
+       </header>
+@@ -1338,6 +1347,7 @@ export default function DocumentosPie(props) {
+         <aside className={`dp-panel ${panel ? 'open' : ''}`}>
+           <div className="phead">
+             <Btn v="p" ic="mas" className="w100" onClick={nuevo}>Caso nuevo</Btn>
++            <Btn ic="doc" className="w100" onClick={cargarDemo} title="Agrega un caso ficticio para probar el módulo">Caso de ejemplo</Btn>
+             <div className="search"><I n="buscar" s={14} /><input placeholder="Buscar nombre, curso, RUN…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+             <select className="inp" value={orden} onChange={(e) => setOrden(e.target.value)}><option value="recientes">Recientes primero</option><option value="nombre">Por nombre</option><option value="curso">Por curso</option></select>
+           </div>
+diff --git a/src/documentos-pie/desdeEvatest.js b/src/documentos-pie/desdeEvatest.js
+new file mode 100644
+index 0000000..3121f32
+--- /dev/null
++++ b/src/documentos-pie/desdeEvatest.js
+@@ -0,0 +1,77 @@
++// ============================================================================
++// Copia al caso del módulo PIE los datos que ya escribiste en las pestañas de EVATEST.
++// Valores reales de tus pestañas: genero Masculino/Femenino/Otro, curso "NT1…4° Medio",
++// repitencia Sí/No, fechas en formato ISO (input type=date), diagnóstico = texto de DiagnosticoTab.
++// ============================================================================
++const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
++const vacio = (v) => v === undefined || v === null || String(v).trim() === '';
++const soloRut = (v) => String(v || '').replace(/[^0-9kK]/g, '').toUpperCase();
++const iso = (v) => { const s = String(v || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
++
++const CURSOS_EV = { NT1: 'Prekínder', NT2: 'Kínder' }; // el resto coincide con la lista del módulo
++const SEXO = (g) => { const t = norm(g); return t.startsWith('f') ? 'F' : t.startsWith('m') ? 'M' : t ? 'X' : ''; };
++
++// "Trastorno ... (TDA/TDA-H)" -> 'TDAH', etc. Devuelve { ids, di, tel }
++export function dxDesdeEvatest(principal, sub) {
++  const t = norm(`${principal} ${sub}`);
++  const ids = [];
++  const add = (id) => { if (!ids.includes(id)) ids.push(id); };
++  if (/espectro autista|\btea\b|\bcea\b/.test(t)) add('TEA');
++  if (/intelectual \(di\)|discapacidad intelectual/.test(t)) add('DI');
++  if (/multideficit|multiple/.test(t)) add('DMU');
++  if (/discapacidad visual/.test(t)) add('DV');
++  if (/discapacidad auditiva/.test(t)) add('DA');
++  if (/atencional|tda/.test(t)) add('TDAH');
++  if (/limitrofe|\bfil\b/.test(t)) add('FIL');
++  if (/especifica del aprendizaje|\bdea\b/.test(t)) add('DEA');
++  if (/del lenguaje|\btel\b/.test(t)) add('TEL');
++  const s = norm(sub);
++  const di = ids.includes('DI') ? (/leve/.test(s) ? 'DI_LEVE' : /moderad/.test(s) ? 'DI_MOD' : /sever/.test(s) ? 'DI_SEV' : /profund/.test(s) ? 'DI_PROF' : '') : '';
++  const tel = ids.includes('TEL') ? (/expresiv/.test(s) ? 'TEL_EXP' : /mixto/.test(s) ? 'TEL_MIX' : /receptiv/.test(s) ? 'TEL_REC' : '') : '';
++  return { ids, di, tel };
++}
++
++export const hayDatosEvatest = (d) => !!(d && d.identificacion && !vacio(d.identificacion.nombreCompleto));
++
++// Estudiante que EVATEST tiene cargado ahora (para avisar si no coincide con el caso activo).
++export const estudianteEvatest = (d) => ({ nombre: (d?.identificacion?.nombreCompleto || '').trim(), rut: soloRut(d?.identificacion?.rut) });
++
++// sobrescribir=false: solo completa lo que está vacío. true: pisa con lo que tengan las pestañas (si no está vacío).
++export function aplicarEvatest(caso, d, sobrescribir = false) {
++  const c = JSON.parse(JSON.stringify(caso));
++  const id = d?.identificacion || {}; const dg = d?.diagnostico || {}; const pf = d?.profesional || {};
++  const poner = (obj, k, v) => { if (vacio(v)) return; if (sobrescribir || vacio(obj[k])) obj[k] = v; };
++
++  poner(c.est, 'nombre', (id.nombreCompleto || '').trim());
++  poner(c.est, 'rut', soloRut(id.rut));
++  poner(c.est, 'fnac', iso(id.fechaNacimiento));
++  poner(c.est, 'sexo', SEXO(id.genero));
++  poner(c.est, 'curso', CURSOS_EV[id.curso] || id.curso);
++  poner(c.est, 'dir', id.direccion);
++  poner(c.est, 'tel', id.telefono);
++  poner(c.estab, 'nombre', id.establecimiento || pf.institucion);
++  poner(c.apo, 'nombre', id.nombreApoderado);
++  poner(c.apo, 'parentesco', id.relacionApoderado);
++  poner(c.apo, 'tel', id.telefonoApoderado);
++
++  if (id.repitencia === 'Sí' || id.repitencia === 'No') {
++    if (sobrescribir || c.hist.repi === null || c.hist.repi === undefined) c.hist.repi = id.repitencia === 'Sí';
++    poner(c.hist, 'repiCurso', id.cursosRepetidos);
++  }
++
++  const dx = dxDesdeEvatest(dg.diagnosticoPrincipal, dg.subCategoriaDiagnostico);
++  if (dx.ids.length && (sobrescribir || !c.dx.ids.length)) {
++    c.dx.ids = dx.ids;
++    if (dx.di) c.dx.sub.di = dx.di;
++    if (dx.tel) c.dx.sub.tel = dx.tel;
++  }
++  poner(c.dx, 'fecha', iso(dg.fechaEvaluacionDiagnostico));
++  poner(c.meta, 'fecha', iso(dg.fechaInforme));
++  const pie = iso(dg.fechaIngresoPIE);
++  if (pie) poner(c.hist, 'previos', `Ingresó al Programa de Integración Escolar el ${pie.split('-').reverse().join('/')}.`);
++
++  poner(c.prof.educador, 'nombre', (pf.nombreProfesional || '').trim());
++  poner(c.prof.educador, 'rut', soloRut(pf.rutProfesional));
++  poner(c.prof.educador, 'titulo', pf.profesion);
++  return c;
++}
+diff --git a/src/documentos-pie/resultadosEvatest.js b/src/documentos-pie/resultadosEvatest.js
+new file mode 100644
+index 0000000..e421642
+--- /dev/null
++++ b/src/documentos-pie/resultadosEvatest.js
+@@ -0,0 +1,65 @@
++// ============================================================================
++// Lee los resultados reales de EVATEST (pestaña "Resultados") para el módulo PIE.
++// Misma regla que GeneradorInformes.calcularAreasEvaluadas: solo cuentan las pruebas marcadas
++// en `pruebasSeleccionadas` ("área::subnivel") y se suman obtenido/total de cada tarea.
++// No modifica nada de EVATEST: solo lee.
++// ============================================================================
++const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
++// "II. Área Lectura y Escritura" -> "Área Lectura y Escritura";  "A. Lectura" -> "Lectura"
++const limpiar = (s) => String(s || '').replace(/^\s*(?:[IVXLC]+|[A-Z]|\d+)\s*[.)\-]\s*/, '').trim();
++const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
++export const nivelLogro = (pct) => (pct >= 80 ? 'logrado' : pct >= 50 ? 'medianamente logrado' : 'por lograr');
++
++// Clasifica una subprueba en lectura / escritura / matemática (o null si es de otra área).
++export function categoria(area, sub) {
++  const a = norm(area); const s = norm(sub);
++  const hasL = /lectur|comprens/.test(s); const hasE = /escritur|ortograf|produccion de texto/.test(s);
++  if (/matem|numer|calculo|geometr|operatoria/.test(s)) return 'matematica';
++  if (hasE && !hasL) return 'escritura';
++  if (hasL) return 'lectura';
++  if (/matem/.test(a)) return 'matematica';
++  if (/escritura/.test(a) && !/lectura/.test(a)) return 'escritura';
++  if (/lectura|lenguaje/.test(a)) return 'lectura';
++  return null;
++}
++
++export function areasDeResultados(r) {
++  const areas = [];
++  const res = r && r.resultadosEvaluacion;
++  if (!res || typeof res !== 'object') return areas;
++  const seleccion = r.pruebasSeleccionadas;
++  Object.keys(res).forEach((areaKey) => {
++    const areaData = res[areaKey];
++    if (!areaData || typeof areaData !== 'object') return;
++    Object.keys(areaData).forEach((sub) => {
++      if (seleccion && !seleccion[`${areaKey}::${sub}`]) return;
++      const subData = areaData[sub];
++      if (!subData || typeof subData !== 'object') return;
++      let obtenido = 0; let total = 0; let hay = false;
++      Object.keys(subData).forEach((t) => {
++        const tarea = subData[t];
++        if (tarea && typeof tarea === 'object' && tarea.obtenido !== undefined && tarea.total !== undefined) {
++          obtenido += parseFloat(tarea.obtenido) || 0; total += parseFloat(tarea.total) || 0; hay = true;
++        }
++      });
++      if (hay && total > 0) {
++        const pct = (obtenido / total) * 100;
++        areas.push({ clave: `${areaKey}::${sub}`, area: limpiar(areaKey), sub: limpiar(sub), obtenido, ideal: total, pct, nivel: nivelLogro(pct), cat: categoria(areaKey, sub) });
++      }
++    });
++  });
++  return areas;
++}
++
++// Devuelve lo que espera DocumentosPie: { lectura:{texto}, escritura:{texto}, matematica:{texto}, ok, areas }
++export function adaptarResultados(r) {
++  const areas = areasDeResultados(r);
++  const out = { lectura: null, escritura: null, matematica: null, ok: areas.length > 0, areas };
++  ['lectura', 'escritura', 'matematica'].forEach((cat) => {
++    const l = areas.filter((a) => a.cat === cat);
++    if (!l.length) return;
++    // El texto no termina en punto: la frase del informe lo agrega.
++    out[cat] = { texto: l.map((a) => `${a.sub || a.area} ${num(a.pct)}% (${a.nivel})`).join('; ') };
++  });
++  return out;
++}
+diff --git a/src/pie-boot.jsx b/src/pie-boot.jsx
+deleted file mode 100644
+index 12ed175..0000000
+--- a/src/pie-boot.jsx
++++ /dev/null
+@@ -1,14 +0,0 @@
+-import React from 'react';
+-import { createRoot } from 'react-dom/client';
+-import PieHost from './PieHost.jsx';
+-import './pie-host.css';
+-
+-const montar = () => {
+-  if (document.getElementById('pie-host-root')) return;
+-  const el = document.createElement('div');
+-  el.id = 'pie-host-root';
+-  document.body.appendChild(el);
+-  createRoot(el).render(<PieHost />);
+-};
+-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar);
+-else montar();
+diff --git a/src/pie-host.css b/src/pie-host.css
+deleted file mode 100644
+index 4cee4c7..0000000
+--- a/src/pie-host.css
++++ /dev/null
+@@ -1,67 +0,0 @@
+-#pie-host-root {
+-  --ph-papel: #f5f3ed; --ph-tinta: #1c2a2a; --ph-petroleo: #0d5c63; --ph-osc: #0a4149;
+-  --ph-ambar: #e8a13a; --ph-borde: #e2ddd0; --ph-rojo: #d64550; --ph-verde: #2f8f5b;
+-  font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+-}
+-#pie-host-root *, #pie-host-root *::before, #pie-host-root *::after { box-sizing: border-box; }
+-
+-.ph-lanza { position: fixed; right: 20px; bottom: 20px; z-index: 9998; display: flex; align-items: center; gap: 11px;
+-  border: 1px solid var(--ph-osc); border-radius: 15px; padding: 10px 15px 10px 11px; cursor: pointer;
+-  background: linear-gradient(118deg, var(--ph-osc), var(--ph-petroleo) 60%, #14607a);
+-  color: #f1f7f5; box-shadow: 0 10px 30px rgba(10, 65, 73, .38), inset 0 1px 0 rgba(255, 255, 255, .12);
+-  font-family: inherit; transition: transform .18s ease, box-shadow .18s ease; text-align: left; }
+-.ph-lanza:hover { transform: translateY(-3px); box-shadow: 0 16px 38px rgba(10, 65, 73, .46); }
+-.ph-lanza:active { transform: translateY(-1px) scale(.985); }
+-.ph-lanza:focus-visible { outline: 3px solid var(--ph-ambar); outline-offset: 3px; }
+-.ph-lanza-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; flex: none;
+-  background: linear-gradient(135deg, var(--ph-ambar), #f2c268); color: #3c2a05; }
+-.ph-lanza-txt b { display: block; font-size: 13.5px; font-weight: 750; letter-spacing: .01em; }
+-.ph-lanza-txt em { display: block; font-style: normal; font-size: 11px; opacity: .82; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+-.ph-lanza-kbd { font-size: 9.5px; letter-spacing: .04em; opacity: .6; border: 1px solid rgba(255, 255, 255, .28); border-radius: 5px; padding: 2px 5px; }
+-.ph-nuevo::after { content: ''; position: absolute; inset: -4px; border-radius: 19px; border: 2px solid var(--ph-ambar); opacity: .55; animation: phPulso 2.4s ease-out infinite; pointer-events: none; }
+-@keyframes phPulso { 0% { transform: scale(.97); opacity: .6; } 70% { transform: scale(1.06); opacity: 0; } 100% { opacity: 0; } }
+-
+-.ph-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; background: var(--ph-papel); animation: phEntra .22s ease both; }
+-@keyframes phEntra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+-.ph-barra { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+-  background: linear-gradient(100deg, #072f36, var(--ph-osc)); color: #dff0ee; border-bottom: 1px solid #0b3b42; }
+-.ph-marca { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--ph-ambar); }
+-.ph-sep { width: 1px; height: 16px; background: rgba(255, 255, 255, .22); }
+-.ph-titulo { font-size: 13px; font-weight: 700; }
+-.ph-nota { font-size: 11px; opacity: .62; }
+-.ph-flex1 { flex: 1; }
+-.ph-btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--ph-borde); background: #fff; color: var(--ph-tinta);
+-  border-radius: 9px; padding: 6px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all .15s; }
+-.ph-btn:hover { border-color: var(--ph-petroleo); background: #e3f0f0; }
+-.ph-btn:active { transform: scale(.97); }
+-.ph-btn-primary { background: linear-gradient(115deg, var(--ph-osc), var(--ph-petroleo)); color: #fff; border-color: var(--ph-osc); }
+-.ph-btn-cerrar { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .26); color: #eaf5f3; }
+-.ph-btn-cerrar:hover { background: var(--ph-ambar); border-color: var(--ph-ambar); color: #3c2a05; }
+-.ph-btn-cerrar kbd { font-size: 9.5px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .7; }
+-.ph-lienzo { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+-.ph-lienzo::-webkit-scrollbar { width: 12px; }
+-.ph-lienzo::-webkit-scrollbar-track { background: #ece9e0; }
+-.ph-lienzo::-webkit-scrollbar-thumb { background: #a9c6c6; border-radius: 8px; border: 3px solid #ece9e0; }
+-.ph-lienzo::-webkit-scrollbar-thumb:hover { background: var(--ph-petroleo); }
+-.ph-lienzo { scrollbar-width: thin; scrollbar-color: #a9c6c6 #ece9e0; }
+-.ph-lienzo .dp-root { min-height: 100%; }
+-.ph-lienzo .dp-header { top: 0; }
+-.ph-lienzo .dp-panel { top: 58px; max-height: calc(100vh - 102px); }
+-
+-.ph-falla { display: grid; place-items: center; min-height: 100%; padding: 30px; }
+-.ph-falla-card { max-width: 660px; width: 100%; background: #fff; border: 1px solid var(--ph-borde); border-top: 4px solid var(--ph-rojo);
+-  border-radius: 15px; padding: 24px 28px; box-shadow: 0 16px 44px rgba(28, 42, 42, .14); }
+-.ph-falla-tag { display: inline-block; background: #fbe9ea; color: #a12832; border: 1px solid #ecc7ca; border-radius: 999px;
+-  padding: 3px 11px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+-.ph-falla-card h2 { margin: 12px 0 6px; font-size: 19px; color: #7d1f26; }
+-.ph-falla-card p { margin: 0 0 12px; font-size: 13px; color: #4a5a58; }
+-.ph-falla-card pre { background: #fbe9ea; border: 1px solid #ecc7ca; border-radius: 10px; padding: 12px 14px;
+-  font-size: 12px; color: #7d1f26; white-space: pre-wrap; word-break: break-word; margin: 0; }
+-.ph-falla-acc { display: flex; gap: 8px; margin-top: 18px; }
+-
+-@media (max-width: 720px) {
+-  .ph-lanza-kbd, .ph-nota { display: none; }
+-  .ph-lanza { right: 12px; bottom: 12px; padding: 8px 12px 8px 9px; }
+-  .ph-lanza-txt em { max-width: 120px; }
+-  .ph-lienzo .dp-panel { top: 58px; max-height: none; }
+-}

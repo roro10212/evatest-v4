@@ -1,6 +1,4 @@
 node_modules/
-cd 'D:/miweb/evatest-final/evatest-v4.0-INFORME-EXTENSO'
-env/
 env/
 __pycache__/
 dist/
@@ -13,3 +11,8 @@ build/
 Thumbs.db
 *.docx
 *.pdf
+
+# Los .docx/.pdf se ignoran, salvo las plantillas oficiales del proyecto
+!plantillas-fuente/**
+!referencia/**
+!public/plantillas/**

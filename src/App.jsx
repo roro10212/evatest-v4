@@ -5,7 +5,20 @@ import DiagnosticoTab from './components/DiagnosticoTab';
 import ProfesionalTab from './components/ProfesionalTab';
 import ResultadosTab from './components/ResultadosTab';
 import PruebasPedagogicasTab from './components/PruebasPedagogicasTab';
+import DocumentosPie from './documentos-pie/DocumentosPie';
 import './styles/App.css';
+
+// Adaptador: Documentos PIE lee los datos de las demás pestañas
+function DocumentosPieTab({ data, datosIdentificacion, datosDiagnostico, datosProfesional }) {
+  return (
+    <DocumentosPie
+      identificacion={datosIdentificacion}
+      diagnostico={datosDiagnostico}
+      profesional={datosProfesional}
+      resultados={data}
+    />
+  );
+}
 
 function App() {
   const [activeTab, setActiveTab] = useState(0);
@@ -25,7 +38,8 @@ function App() {
     { id: 1, name: 'Diagnóstico', component: DiagnosticoTab, dataKey: 'diagnostico', updateFn: updateDiagnostico },
     { id: 2, name: 'Profesional', component: ProfesionalTab, dataKey: 'profesional', updateFn: updateProfesional },
     { id: 3, name: 'Pruebas Pedagógicas', component: PruebasPedagogicasTab, dataKey: 'pruebasPedagogicas', updateFn: updatePruebasPedagogicas },
-    { id: 4, name: 'Resultados', component: ResultadosTab, dataKey: 'resultados', updateFn: updateResultados }
+    { id: 4, name: 'Resultados', component: ResultadosTab, dataKey: 'resultados', updateFn: updateResultados },
+    { id: 5, name: 'Documentos PIE', component: DocumentosPieTab, dataKey: 'resultados', updateFn: updateResultados }
   ];
 
   const handleNextTab = () => {

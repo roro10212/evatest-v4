@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } from 'react';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import { adaptarResultados } from './resultadosEvatest';
+import { aplicarEvatest, hayDatosEvatest, estudianteEvatest } from './desdeEvatest';
 import './documentos-pie.css';
 
 /* ============ HELPERS Y ESTADO ============ */
@@ -232,7 +234,7 @@ function casoDemo(fijos) {
   return c;
 }
 const KEY = 'evatest_pie_v3';
-const storeInit = () => { const d = casoDemo(FIJOS); return { casos: [d], activoId: d.id, anonim: false, fijos: FIJOS }; };
+const storeInit = () => { const d = casoNuevo(FIJOS); return { casos: [d], activoId: d.id, anonim: false, fijos: FIJOS }; };
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s?.casos?.length) return storeInit(); s.fijos = s.fijos || FIJOS; return s; } catch { return storeInit(); } }
 function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
 function mask(txt, c) {
@@ -260,17 +262,6 @@ const txtSalida = (c, anonim) => Object.fromEntries(Object.entries(c.txt || {}).
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const low = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 const lis = (a) => { const x = a.filter(Boolean); return !x.length ? '' : x.length === 1 ? x[0] : x.slice(0, -1).join(', ') + ' y ' + x[x.length - 1]; };
-function adaptar(resultados, tareas) {
-  const out = { lectura: null, escritura: null, matematica: null, ok: false };
-  const pick = (a) => { const s = resultados?.[a] ?? resultados?.pruebas?.[a] ?? tareas?.[a] ?? null;
-    if (!s) return null; if (typeof s === 'string') return { texto: s }; if (typeof s !== 'object') return null;
-    const parts = [];
-    for (const k of ['resumen', 'texto', 'nivel', 'nivelLector', 'precision', 'velocidad', 'comprension', 'puntaje', 'logros', 'desafios']) {
-      const v = s[k]; if (v == null || v === '') continue; parts.push(`${k}: ${Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? JSON.stringify(v) : v}`); }
-    return parts.length ? { texto: parts.join('. ') } : null; };
-  try { for (const a of ['lectura', 'escritura', 'matematica']) { out[a] = pick(a); if (out[a]) out.ok = true; } } catch {}
-  return out;
-}
 function ctx(c, res) {
   const nom = c.est.social?.trim() || first(c.est.nombre) || P('nombre del estudiante');
   const chips = (a) => { const s = c.chk?.[a] || { F: [], D: [] }; return { F: s.F.map((i) => chipById(i)?.txt).filter(Boolean), D: s.D.map((i) => chipById(i)?.txt).filter(Boolean) }; };
@@ -984,11 +975,13 @@ function PasoPruebas() {
   const pct = k.ev.paciT ? Math.round((+k.ev.paciL || 0) / +k.ev.paciT * 100) : 0;
   const togIns = (id) => c.mut('ins', k.ins.some((i) => i.id === id) ? k.ins.filter((i) => i.id !== id) : [...k.ins, { id, fecha: '' }]);
   return <div className="paso">
-    <Sec titulo="Resultados de pruebas (props resultados / analisisTareas)">
-      {r.ok ? <div className="g3">{['lectura', 'escritura', 'matematica'].map((a) => <div key={a} className={`prueba ${r[a] ? 'on' : ''}`}>
-        <div className="apoh"><b>{a === 'matematica' ? 'Matemática' : a[0].toUpperCase() + a.slice(1)}</b><Pill c={r[a] ? 'ver' : 'gri'}>{r[a] ? 'detectado' : 'sin datos'}</Pill></div>
-        <p>{r[a]?.texto || 'Se complementará con chips y evidencias.'}</p></div>)}</div>
-        : <div className="aviso av-i"><I n="warn" /><span>No se reciben resultados externos. El módulo funciona igual con checklists, pauta y evidencias; al conectar las props alimentan IV a) del Psicopedagógico y II.3 del FU DEA.</span></div>}
+    <Sec titulo="Resultados de las pruebas (pestaña Resultados de EVATEST)">
+      {r.ok ? <>
+        <div className="g3">{['lectura', 'escritura', 'matematica'].map((a) => <div key={a} className={`prueba ${r[a] ? 'on' : ''}`}>
+          <div className="apoh"><b>{a === 'matematica' ? 'Matemática' : a[0].toUpperCase() + a.slice(1)}</b><Pill c={r[a] ? 'ver' : 'gri'}>{r[a] ? 'detectado' : 'sin datos'}</Pill></div>
+          <p>{r[a]?.texto || 'Se complementará con chips y evidencias.'}</p></div>)}</div>
+        <div className="hint" style={{ marginTop: 10 }}>{r.areas.map((a) => <div key={a.clave}>{a.area} · {a.sub}: {a.obtenido}/{a.ideal} ({a.pct.toFixed(1).replace('.', ',')}% · {a.nivel})</div>)}</div>
+      </> : <div className="aviso av-i"><I n="warn" /><span>Aún no hay resultados de pruebas en EVATEST (o no marcaste pruebas aplicadas). Ingresa los puntajes en la pestaña Resultados y vuelve: alimentarán IV a) del Psicopedagógico y II.3 del FU.</span></div>}
     </Sec>
     <Sec titulo="Evidencias numéricas (solo se redacta lo ingresado)" copiar={() => c.copyCampos(['ev.min', 'ev.paciL', 'ev.paciT', 'ev.notas', 'ev.citadas', 'ev.asistidas', 'ev.horas', 'ev.asis'], 'Evidencias')}>
       <div className="g3">
@@ -1243,7 +1236,8 @@ export default function DocumentosPie(props) {
   const sesion = useRef({});
   const borrado = useRef(null);
   const caso = store.casos.find((c) => c.id === store.activoId) || store.casos[0];
-  const res = useMemo(() => adaptar(props.resultados, props.analisisTareas), [props.resultados, props.analisisTareas]);
+  const res = useMemo(() => adaptarResultados(props.resultados), [props.resultados]);
+  const datosEv = useMemo(() => ({ identificacion: props.identificacion, diagnostico: props.diagnostico, profesional: props.profesional }), [props.identificacion, props.diagnostico, props.profesional]);
   const docs = useMemo(() => (caso ? docsDe(caso) : []), [caso?.dx?.ids]);
 
   const toast = useCallback((msg, tipo = '', accion = null) => { const id = uid();
@@ -1271,6 +1265,20 @@ export default function DocumentosPie(props) {
   const setTexto = (k, v) => mut(`txt.${k}`, { ...(caso.txt?.[k] || {}), v, manual: true });
   const regen = (k) => { mut(`txt.${k}`, { ...(caso.txt?.[k] || {}), v: redactar(k, caso, res), manual: false }); toast('Texto regenerado'); };
   const comp = (id) => completitud(caso, id);
+
+  // ---- datos de EVATEST ----
+  const setCaso = useCallback((fn) => { setOk(false); setStore((s) => ({ ...s, casos: s.casos.map((c) => (c.id === s.activoId ? { ...fn(c), updatedAt: Date.now() } : c)) })); }, []);
+  const traer = (sobrescribir) => {
+    if (!hayDatosEvatest(datosEv)) { toast('EVATEST no tiene datos aún: completa la pestaña Identificación.', 'warn'); return; }
+    const ev = estudianteEvatest(datosEv), act = (caso.est.nombre || '').trim().toLowerCase();
+    const distinto = (caso.est.rut && ev.rut && caso.est.rut.replace(/\D/g, '') !== ev.rut.replace(/\D/g, '')) || (!caso.est.rut && act && ev.nombre.toLowerCase() !== act);
+    if (sobrescribir && distinto && !window.confirm(`El caso activo es «${caso.est.nombre}» y EVATEST tiene a «${ev.nombre}». ¿Reemplazar los datos del caso por los de EVATEST?`)) return;
+    setCaso((c) => aplicarEvatest(c, datosEv, sobrescribir));
+    toast(sobrescribir ? 'Datos de EVATEST copiados al caso.' : 'Caso completado con los datos de EVATEST.');
+  };
+  const cargarDemo = () => { const d = casoDemo(store.fijos); setStore((s) => ({ ...s, casos: [d, ...s.casos], activoId: d.id })); setPaso(0); toast('Caso de ejemplo cargado (datos ficticios).'); };
+  // Al abrir el módulo: si el caso activo está vacío y EVATEST ya tiene un estudiante, lo completa solo.
+  useEffect(() => { if (!caso.est.nombre && hayDatosEvatest(datosEv)) { setCaso((c) => aplicarEvatest(c, datosEv, false)); toast('Datos traídos desde EVATEST.'); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ejecutar = async (targets) => { setExp(true);
     try { const sal = salida(caso, store.anonim); sal.txt = txtSalida(caso, store.anonim);
@@ -1330,6 +1338,7 @@ export default function DocumentosPie(props) {
         <span className="flex1" />
         <span className="saved"><I n="check" s={13} />{ok ? 'Guardado local' : 'Guardando…'}</span>
         <button className={`anon ${store.anonim ? 'on' : ''}`} onClick={() => setAnonim(!store.anonim)} aria-pressed={store.anonim} title="Ctrl+Alt+A"><I n="shield" />{store.anonim ? 'Anonimizado ON' : 'Anonimizar'}</button>
+        <Btn ic="redo" onClick={() => traer(true)} title="Copia al caso los datos de las pestañas Identificación, Diagnóstico y Profesional">Traer de EVATEST</Btn>
         <Btn ic="map" onClick={() => setMod({ tipo: 'mapa' })}>Mapa de campos</Btn>
         <Btn ic="help" onClick={() => setMod({ tipo: 'ayuda' })} aria-label="Ayuda" />
       </header>
@@ -1338,6 +1347,7 @@ export default function DocumentosPie(props) {
         <aside className={`dp-panel ${panel ? 'open' : ''}`}>
           <div className="phead">
             <Btn v="p" ic="mas" className="w100" onClick={nuevo}>Caso nuevo</Btn>
+            <Btn ic="doc" className="w100" onClick={cargarDemo} title="Agrega un caso ficticio para probar el módulo">Caso de ejemplo</Btn>
             <div className="search"><I n="buscar" s={14} /><input placeholder="Buscar nombre, curso, RUN…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <select className="inp" value={orden} onChange={(e) => setOrden(e.target.value)}><option value="recientes">Recientes primero</option><option value="nombre">Por nombre</option><option value="curso">Por curso</option></select>
           </div>
