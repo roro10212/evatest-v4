@@ -729,7 +729,7 @@ async function llenar(buf, plan) {
   for (const p of Array.from(body.getElementsByTagName('w:p'))) {
     const ts = Array.from(p.getElementsByTagName('w:t')); if (!ts.length) continue;
     const comb = ts.map((t) => t.textContent).join(''); if (!/\{\{[^}]+\}\}/.test(comb)) continue;
-    ts[0].textContent = comb.replace(/\{\{([^}]+)\}\}/g, (m, k) => { const v = plan.ph?.[k.trim()]; if (v != null) { inf.ph++; return String(v); } inf.sin.push('{{' + k.trim() + '}}'); return m; });
+    ts[0].textContent = comb.replace(/\{\{([^}]+)\}\}/g, (m, k) => { const v = plan.ph?.[k.trim()]; if (v != null) { inf.ph++; return String(v); } inf.sin.push('{{' + k.trim() + '}}'); return ''; });
     for (let i = 1; i < ts.length; i++) ts[i].textContent = '';
   }
   const ms = metas(body), sps = spans(body), map = new Map(sps.filter((s) => s.ff).map((s) => [s.ff, s]));
@@ -779,16 +779,25 @@ function plan(id, c, tx) {
   ph['diagnostico'] = c.dx.ids.map(dxLabel).join('; ');
   const p = { ph, casillas: [], campos: [], celdas: CEL.map(([re, clave]) => { const v = valor(clave, c); return { re, clave, valor: String(v).includes('⟨pendiente') ? '' : v }; }) };
   if (id === 'PS') {
-    [[PPED, c.pauta.ped], [PSOC, c.pauta.soc]].forEach(([defs, vals]) => defs.forEach((d, i) => {
-      const v = vals?.[i]; if (v == null) return;
-      p.celdas.push({ re: new RegExp(norm(d.label).slice(0, 24).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), clave: 'pauta.' + d.id, col: v === 1 ? 1 : v === 2 ? 2 : v === 3 ? 3 : 4, valor: 'X' });
+    const edu = c.prof.educador;
+    Object.assign(ph, { psx_prof_nombre: edu.nombre || '', psx_prof_rut: edu.rut ? fRut(edu.rut) : '', psx_prof_titulo: edu.titulo || '', psx_prof_reg: edu.registro || '',
+      psx_pauta_nombre: c.est.nombre || '', psx_pauta_curso: c.est.curso || '', psx_pauta_fecha: c.pauta.fecha ? fFecha(c.pauta.fecha) : '',
+      psx_doc_nombre: c.docente.nombre || '', psx_doc_rut: '', psx_doc_prof: c.docente.asig || '' });
+    [['pp', c.pauta.ped], ['ps', c.pauta.soc]].forEach(([pre, vals]) => (vals || []).forEach((v, i) => {
+      ['1', '2', '3', 'NO'].forEach((nv) => { ph[`psx_${pre}${i + 1}_${nv}`] = ''; });
+      if (v == null) return;
+      ph[`psx_${pre}${i + 1}_${v === 1 ? '1' : v === 2 ? '2' : v === 3 ? '3' : 'NO'}`] = 'X';
     }));
-    p.celdas.push({ re: /docente|profesor/, clave: 'docente.nombre', valor: c.docente.nombre || '' });
     return p;
   }
   if (id === 'MU') {
-    cas16(c).forEach((x) => p.casillas.push({ clave: 'dx.' + x.id, valor: x.on, match: { etiqueta: new RegExp(norm(x.label).split(' ').slice(0, 3).join('.*')) } }));
-    ROLES.forEach((r) => p.casillas.push({ clave: 'prof.' + r.id, valor: !!c.prof[r.id]?.on, match: { etiqueta: new RegExp(norm(r.label).split(' ')[0].replace(/\/.*$/, '')) } }));
+    const dxOn = (k) => (c.dx.ids.includes(k) ? 'X' : '');
+    ['TEL', 'DM', 'DEA', 'DI', 'TDAH', 'TEA', 'FIL', 'DV', 'DA', 'DMU', 'OTRA'].forEach((k) => { ph['mux_dx_' + k] = dxOn(k); });
+    Object.assign(ph, { mux_nombre: c.est.nombre || '', mux_rut: c.est.rut ? fRut(c.est.rut) : '', mux_estab: c.estab.nombre || '',
+      mux_fnac: c.est.fnac ? fFecha(c.est.fnac) : '', mux_edad: c.est.fnac ? edad(c.est.fnac, c.meta.fecha) : '', mux_curso: c.est.curso || '',
+      mux_finforme: c.meta.fecha ? fFecha(c.meta.fecha) : '', mux_fentrega: c.meta.fecha ? fFecha(c.meta.fecha) : '', mux_apoderado: c.apo.nombre || '' });
+    ['educador', 'fono', 'psicologo', 'to'].forEach((r) => { const pr = c.prof[r]; ph[`mux_prof_${r}_x`] = pr?.on ? 'X' : ''; ph[`mux_prof_${r}_n`] = pr?.on ? pr.nombre || '' : ''; });
+    p.celdas = []; // MU oficial: todo se llena por marcadores {{mux_*}} / {{mu_*}}
     return p;
   }
   const cfg = FU[id.replace('FU_', '')]; if (!cfg) return p;
