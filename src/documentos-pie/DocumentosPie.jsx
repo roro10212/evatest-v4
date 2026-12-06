@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } from 'react';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import { mapaFU } from './mapaFU';
 import { adaptarResultados } from './resultadosEvatest';
 import { aplicarEvatest, hayDatosEvatest, estudianteEvatest } from './desdeEvatest';
 import './documentos-pie.css';
@@ -172,7 +173,21 @@ const APOYOS = [
   { id: 'personal', label: 'Personal' }, { id: 'curricular', label: 'Curricular' }, { id: 'medios', label: 'Medios y recursos' },
   { id: 'organizativo', label: 'Organizativo' }, { id: 'familiar', label: 'Familiar' }, { id: 'social', label: 'Social (DI)' }, { id: 'otros', label: 'Otros' },
 ];
-const EFEC = ['Eficaz', 'Parcialmente eficaz', 'No eficaz', 'Sin información'];
+const EFEC = ['Efectivo', 'Medianamente efectivo', 'Poco efectivo'];
+const EFE_ANT = { Eficaz: 'Efectivo', 'Parcialmente eficaz': 'Medianamente efectivo', 'No eficaz': 'Poco efectivo' };
+const efeN = (v) => EFE_ANT[v] || v || '';
+const AMBITOS_GEN = [['curricular', 'curricular general'], ['asignaturas', 'asignaturas específicas'], ['lenguaje', 'lenguaje oral'], ['afectivo', 'afectivo social'], ['adaptativo', 'funcionamiento adaptativo'],
+  ['autonomia', 'autonomía'], ['cognitivas', 'funciones cognitivas'], ['ejecutivas', 'funciones ejecutivas'], ['comunicacion', 'comunicación'], ['adaptacionSocial', 'adaptación social'], ['otros', 'otro(s)']];
+const APOYO_FRASES = {
+  personal: ['Trabajo colaborativo con docente de aula en el aula común', 'Trabajo en aula de recursos en grupo reducido', 'Apoyo individual con educador/a diferencial', 'Mediación del adulto en lectura y escritura', 'Seguimiento y retroalimentación semanal'],
+  curricular: ['Adecuaciones de acceso (tiempo adicional, lectura mediada de enunciados)', 'Adecuaciones curriculares no significativas', 'Evaluación diferenciada', 'Plan de Adecuación Curricular Individual (PACI)', 'Priorización de objetivos de aprendizaje'],
+  medios: ['Material concreto y organizadores gráficos', 'Textos de lectura graduada', 'Apoyos visuales y pictogramas', 'Recursos tecnológicos y software de apoyo', 'Material de escritura adaptado'],
+  organizativo: ['Ubicación preferente en la sala', 'Anticipación de evaluaciones y actividades', 'Pausas activas y tiempos flexibles', 'Planificación conjunta docente–PIE', 'Horario de apoyo coordinado con el curso'],
+  familiar: ['Entrevistas periódicas con el apoderado', 'Pauta de apoyo en el hogar', 'Orientaciones para el estudio en casa', 'Coordinación con redes externas de salud', 'Seguimiento de asistencia y compromisos'],
+  social: ['Entrenamiento en habilidades sociales', 'Apoyo en autonomía y rutinas diarias', 'Trabajo en conducta adaptativa'],
+  otros: ['Coordinación con redes externas', 'Apoyo del equipo psicosocial', 'Acompañamiento en recreos y espacios no estructurados'],
+};
+const frasesDe = (d) => String(d || '').split(';').map((x) => x.trim()).filter(Boolean);
 const OBJETO = 'Entregar a la familia información clara y cercana sobre el proceso educativo de su hijo/a, los avances observados durante el periodo, los apoyos entregados por el equipo PIE y las sugerencias para el próximo ciclo, fortaleciendo el trabajo colaborativo entre la familia y la escuela.';
 
 const FIJOS = {
@@ -193,7 +208,7 @@ function casoNuevo(fijos = FIJOS) {
     ev: { min: '', paciL: '', paciT: '', notas: [], citadas: '', asistidas: '', horas: '', asis: '' },
     ins: [], adj: {}, pauta: { fecha: '', ped: Array(10).fill(null), soc: Array(10).fill(null) },
     chk: {}, apoyos: { personal: ap0(), curricular: ap0(), medios: ap0(), organizativo: ap0(), familiar: ap0(), social: ap0(), otros: ap0() },
-    dec: { valor: '', fecha: '', fund: '' }, txt: {} };
+    dec: { valor: '', fecha: '', fund: '' }, ax: { resp: 'coord', amb: [], nuevasEv: '', nuevosApoyos: '' }, txt: {} };
 }
 function casoDemo(fijos) {
   const c = casoNuevo(fijos);
@@ -225,11 +240,11 @@ function casoDemo(fijos) {
   s('reco_estudiante', ['reco_estudiante_f0', 'reco_estudiante_f1'], []);
   s('reco_establecimiento', ['reco_establecimiento_f0'], []);
   s('reco_salud', ['reco_salud_f0'], []); s('reco_sociofamiliar', ['reco_sociofamiliar_f0'], []);
-  c.apoyos.personal = { desc: 'Educadora diferencial en aula común (2 h semanales) y trabajo en grupo diferencial', efe: 'Eficaz', cont: true, obs: 'Coordinación semanal con docente de asignatura' };
-  c.apoyos.curricular = { desc: 'Adecuaciones de acceso: apoyos visuales, tiempo adicional y lectura mediada de enunciados', efe: 'Eficaz', cont: true, obs: '' };
-  c.apoyos.medios = { desc: 'Material concreto, organizadores gráficos y textos de lectura graduada', efe: 'Parcialmente eficaz', cont: true, obs: 'Requiere renovación de material de lectura' };
-  c.apoyos.organizativo = { desc: 'Ubicación preferente y anticipación de evaluaciones', efe: 'Eficaz', cont: true, obs: '' };
-  c.apoyos.familiar = { desc: 'Entrevistas mensuales y pauta de apoyo en el hogar', efe: 'Parcialmente eficaz', cont: true, obs: 'Asistencia irregular a entrevistas' };
+  c.apoyos.personal = { desc: 'Educadora diferencial en aula común (2 h semanales) y trabajo en grupo diferencial', efe: 'Efectivo', cont: true, obs: 'Coordinación semanal con docente de asignatura' };
+  c.apoyos.curricular = { desc: 'Adecuaciones de acceso: apoyos visuales, tiempo adicional y lectura mediada de enunciados', efe: 'Efectivo', cont: true, obs: '' };
+  c.apoyos.medios = { desc: 'Material concreto, organizadores gráficos y textos de lectura graduada', efe: 'Medianamente efectivo', cont: true, obs: 'Requiere renovación de material de lectura' };
+  c.apoyos.organizativo = { desc: 'Ubicación preferente y anticipación de evaluaciones', efe: 'Efectivo', cont: true, obs: '' };
+  c.apoyos.familiar = { desc: 'Entrevistas mensuales y pauta de apoyo en el hogar', efe: 'Medianamente efectivo', cont: true, obs: 'Asistencia irregular a entrevistas' };
   c.dec = { valor: 'continua', fecha: '2026-12-18', fund: 'Se mantiene el apoyo especializado por persistencia de barreras en lectura y escritura, con progresos sostenidos.' };
   return c;
 }
@@ -568,7 +583,7 @@ function bloques(id, c, tx) {
   b.push({ t: 'h', txt: 'III. Evaluación de los apoyos otorgados' },
     { t: 'casillas', items: tipos.map((t) => ({ label: t.label, on: !!c.apoyos?.[t.id]?.desc })), cols: 3 },
     { t: 'tabla', header: true, anchos: [0.16, 0.36, 0.14, 0.12, 0.22], filas: [[{ txt: 'Tipo de apoyo' }, { txt: 'Descripción' }, { txt: 'Efectividad' }, { txt: 'Continuidad' }, { txt: 'Observaciones' }],
-      ...tipos.map((t) => { const a = c.apoyos?.[t.id] || {}; return [t.label, a.desc || '—', a.efe || '—', sino(a.cont), a.obs || '—']; })] },
+      ...tipos.map((t) => { const a = c.apoyos?.[t.id] || {}; return [t.label, a.desc || '—', efeN(a.efe) || '—', sino(a.cont), a.obs || '—']; })] },
     { t: 'p', txt: 'Estrategias: ' + T(tx, 'fu_est') }, { t: 'p', txt: 'Comentarios: ' + T(tx, 'fu_com') });
   if (cfg.egreso) b.push({ t: 'h', txt: 'IV. Decisión de continuidad o egreso' },
     { t: 'casillas', items: [{ label: 'Continúa en el PIE', on: c.dec.valor === 'continua' }, { label: 'Egreso del PIE', on: c.dec.valor === 'egresa' }], cols: 2 },
@@ -744,6 +759,39 @@ async function llenar(buf, plan) {
     if (!m) { inf.sin.push('campo ' + e.clave); continue; }
     if (textoFF(dom, m.ff, map.get(m.ff), String(e.valor ?? ''))) inf.tex++;
   }
+  for (const e of plan.ff || []) {
+    const m = ms[e.i - 1]; if (!m) { inf.sin.push('campo #' + e.i); continue; }
+    if (m.tipo === 'casilla') {
+      if (marcar(m.ff, !!e.valor)) { inf.cas++; const sp = map.get(m.ff);
+        if (sp?.runs.length) sp.runs.forEach((r, i) => { if (i === 0) glyph(dom, r, e.valor ? '☒' : '☐'); else for (const t of Array.from(r.getElementsByTagName('w:t'))) t.textContent = ''; }); }
+    } else if (m.tipo === 'texto' && e.valor !== '' && textoFF(dom, m.ff, map.get(m.ff), String(e.valor))) inf.tex++;
+  }
+  if (plan.ff?.length) { // filas de alto fijo con texto largo lo recortarían: pasan a "alto mínimo" y también se asegura un tamaño legible
+    for (const tr of Array.from(body.getElementsByTagName('w:tr'))) {
+      const th = tr.getElementsByTagName('w:trHeight')[0];
+      const largo = txtDe(tr).length;
+      if (th?.getAttribute('w:hRule') === 'exact' && largo > 120) {
+        const necesario = Math.ceil(largo / 100) * 235 + 250; // alto estimado del texto
+        th.setAttribute('w:hRule', 'atLeast'); th.setAttribute('w:val', String(Math.max(Number(th.getAttribute('w:val')) || 0, necesario)));
+      }
+    }
+    for (const ffd of Array.from(body.getElementsByTagName('w:ffData'))) { // el run que abre el campo (y la marca de párrafo) también con tamaño legible
+      const df = ffd.getElementsByTagName('w:default')[0];
+      if (!ffd.getElementsByTagName('w:textInput')[0] || !(df?.getAttribute('w:val') || '').trim()) continue;
+      const rb = ffd.parentNode?.parentNode; if (!rb || rb.nodeName !== 'w:r') continue;
+      let rp = rb.getElementsByTagName('w:rPr')[0]; if (!rp) { rp = dom.createElementNS(W, 'w:rPr'); rb.insertBefore(rp, rb.firstChild); }
+      for (const tg of ['w:sz', 'w:szCs']) { let e = rp.getElementsByTagName(tg)[0]; if (!e) { e = dom.createElementNS(W, tg); rp.appendChild(e); } e.setAttribute('w:val', '20'); }
+      const pp = rb.parentNode?.getElementsByTagName('w:pPr')[0]?.getElementsByTagName('w:rPr')[0];
+      if (pp) for (const tg of ['w:sz', 'w:szCs']) { const e = pp.getElementsByTagName(tg)[0]; if (e && Number(e.getAttribute('w:val')) < 18) e.setAttribute('w:val', '20'); }
+    }
+    for (const sp of map.values()) for (const r of sp.runs) {
+      if (!r.getElementsByTagName('w:t')[0]?.textContent) continue;
+      let rp = r.getElementsByTagName('w:rPr')[0]; if (!rp) { rp = dom.createElementNS(W, 'w:rPr'); r.insertBefore(rp, r.firstChild); }
+      for (const hl of Array.from(rp.getElementsByTagName('w:highlight'))) rp.removeChild(hl); // el resaltado amarillo del ejemplo no debe quedar
+      let sz = rp.getElementsByTagName('w:sz')[0]; if (!sz) { sz = dom.createElementNS(W, 'w:sz'); sz.setAttribute('w:val', '20'); rp.appendChild(sz); }
+      if (Number(sz.getAttribute('w:val')) < 18) { sz.setAttribute('w:val', '20'); const sc = rp.getElementsByTagName('w:szCs')[0]; if (sc) sc.setAttribute('w:val', '20'); }
+    }
+  }
   for (const e of plan.celdas || []) {
     let hecho = false;
     for (const tbl of Array.from(body.getElementsByTagName('w:tbl'))) {
@@ -808,6 +856,8 @@ function plan(id, c, tx) {
   ADJ.forEach((a) => p.casillas.push({ clave: 'adj.' + a.id, valor: !!c.adj?.[a.id]?.on, match: { etiqueta: new RegExp(norm(a.label).split(' ').slice(0, 2).join('.*')) } }));
   cfg.ambitos.forEach((t) => p.casillas.push({ clave: 'ambito.' + t, valor: !!c.apoyos?.[t]?.desc, match: { etiqueta: new RegExp(t) } }));
   if (cfg.egreso) p.casillas.push({ clave: 'dec.continua', valor: c.dec.valor === 'continua', match: { etiqueta: /continua|continuidad/ } }, { clave: 'dec.egreso', valor: c.dec.valor === 'egresa', match: { etiqueta: /egreso|egresa/ } });
+  p.ff = mapaFU(id.replace('FU_', ''), c, tx, { fFecha, fRut, edad, efeN, dif: (a) => (c.chk?.[a]?.D || []).map((i) => chipById(i)?.txt).filter(Boolean) });
+  if (p.ff.length) { p.casillas = []; p.campos = []; p.celdas = []; return p; }
   (cfg.validado?.casillas || []).forEach((m) => p.casillas.push({ clave: m.clave, valor: !!getIn(c, m.clave), match: { nombre: m.nombre } }));
   (cfg.validado?.campos || []).forEach((m) => p.campos.push({ clave: m.clave, valor: tx?.[m.clave]?.v ?? getIn(c, m.clave) ?? '', match: { nombre: m.nombre } }));
   return p;
@@ -1065,10 +1115,23 @@ function PasoCheck() {
       <p className="hint">Alimenta IV a), b) y c) del Psicopedagógico y “Proceso/avances” y “Desafíos” del Multidisciplinario.</p>
     </Sec>}
     {sub === 'apo' && <Sec titulo="Apoyos específicos (FU III y Multidisciplinario)" copiar={() => c.copyCampos(['apoyos'], 'Apoyos')}>
-      {APOYOS.map((t) => { const a = k.apoyos?.[t.id] || {};
+      <div className="apo on"><div className="apoh"><b>Equipo y ámbitos (FU)</b><Badges docs={['FU']} /></div>
+        <div className="apof"><span>Profesional responsable del FU:</span>
+          <Seg sm ops={[{ v: 'coord', label: 'Coordinador/a PIE' }, { v: 'edu', label: 'Educador/a' }]} value={k.ax?.resp || 'coord'} onChange={(v) => c.mut('ax.resp', v)} /></div>
+        <p className="hint">Ámbitos generales en que el/la estudiante requirió apoyos especializados:</p>
+        <div className="chips">{AMBITOS_GEN.map(([id, lab]) => { const on = (k.ax?.amb || []).includes(id);
+          return <button key={id} type="button" className={`chip chip-f ${on ? 'on' : ''}`} aria-pressed={on}
+            onClick={() => c.mut('ax.amb', on ? (k.ax.amb || []).filter((x) => x !== id) : [...(k.ax?.amb || []), id])}>{lab}</button>; })}</div>
+        <textarea className="inp" rows={2} placeholder="Nuevas evaluaciones o reevaluaciones realizadas (médica, psicológica, fonoaudiológica…)" value={k.ax?.nuevasEv || ''} onChange={(e) => c.mut('ax.nuevasEv', e.target.value)} />
+        <textarea className="inp" rows={2} placeholder="Nuevos apoyos que requiere para favorecer su aprendizaje y participación" value={k.ax?.nuevosApoyos || ''} onChange={(e) => c.mut('ax.nuevosApoyos', e.target.value)} />
+      </div>
+      {APOYOS.map((t) => { const a = k.apoyos?.[t.id] || {}; const sel = frasesDe(a.desc);
         return <div key={t.id} className={`apo ${a.desc ? 'on' : ''}`}><div className="apoh"><b>{t.label}</b><Badges docs={['MU', 'FU']} /></div>
-          <textarea className="inp" rows={2} placeholder="Descripción del apoyo entregado…" value={a.desc || ''} onChange={(e) => c.mut(`apoyos.${t.id}.desc`, e.target.value)} />
-          <div className="apof"><select className="inp" value={a.efe || ''} onChange={(e) => c.mut(`apoyos.${t.id}.efe`, e.target.value)}><option value="">Efectividad…</option>{EFEC.map((x) => <option key={x}>{x}</option>)}</select>
+          <div className="chips">{(APOYO_FRASES[t.id] || []).map((fr) => { const on = sel.includes(fr);
+            return <button key={fr} type="button" className={`chip chip-f ${on ? 'on' : ''}`} aria-pressed={on}
+              onClick={() => c.mut(`apoyos.${t.id}.desc`, (on ? sel.filter((x) => x !== fr) : [...sel, fr]).join('; '))}>{fr}</button>; })}</div>
+          <textarea className="inp" rows={2} placeholder="Descripción del apoyo entregado (puede escribir o elegir arriba)…" value={a.desc || ''} onChange={(e) => c.mut(`apoyos.${t.id}.desc`, e.target.value)} />
+          <div className="apof"><select className="inp" value={efeN(a.efe)} onChange={(e) => c.mut(`apoyos.${t.id}.efe`, e.target.value)}><option value="">Efectividad…</option>{EFEC.map((x) => <option key={x}>{x}</option>)}</select>
             <Seg sm ops={[{ v: true, label: 'Continúa SÍ' }, { v: false, label: 'NO' }]} value={a.cont ?? null} onChange={(v) => c.mut(`apoyos.${t.id}.cont`, v)} />
             <input className="inp" placeholder="Observaciones" value={a.obs || ''} onChange={(e) => c.mut(`apoyos.${t.id}.obs`, e.target.value)} /></div></div>; })}
       <p className="hint">El ámbito Social se incluye solo en el FU DI, según su formulario.</p>

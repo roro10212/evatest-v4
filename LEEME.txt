@@ -1,10 +1,4 @@
-FASE B1 - Psicopedagogico y Multidisciplinario oficiales llenos
-
-Desde la carpeta del proyecto (evatest-trabajo), con la rama mejoras-documentos:
-
-1) Copia las carpetas public/ y scripts/ de este zip dentro del proyecto (aceptar reemplazar).
-   Esto reemplaza public/plantillas/Informe_Psicopedagogico_2026.docx y
-   Informe_Multidisciplinario_Familia_2026.docx por las versiones con marcadores.
-2) Aplica el cambio de codigo:
-      git apply codigo.patch
-3) npm run dev  ->  Documentos PIE -> Caso de ejemplo -> descargar.
+Fase 6: FU DEA + FIL + DI. Copia estas carpetas encima de tu proyecto (reemplaza), luego:
+  git add . && git commit -m "FU DEA, FIL y DI conectados" && git push
+Incluye las 3 plantillas FU en public/plantillas/ (la del DI viene limpia, sin datos de otro caso).
+Reemplaza a Fase5 (no hace falta aplicar Fase5 antes).
