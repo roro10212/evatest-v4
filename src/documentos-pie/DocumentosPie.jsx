@@ -23,7 +23,7 @@ const setIn = (o, p, v) => { const ks = p.split('.'); const c = { ...o }; let cu
 const DX = [
   { id: 'DEA', label: 'Dificultades Específicas del Aprendizaje', nee: 'NEET', fu: 'DEA' },
   { id: 'FIL', label: 'Funcionamiento Intelectual Limítrofe', nee: 'NEET', fu: 'FIL' },
-  { id: 'TEL', label: 'Trastorno Específico del Lenguaje', nee: 'NEET', fu: null },
+  { id: 'TEL', label: 'Trastorno Específico del Lenguaje', nee: 'NEET', fu: 'TEL' },
   { id: 'TDAH', label: 'Déficit Atencional e Hiperactividad', nee: 'NEET', fu: 'TDAH' },
   { id: 'TEA', label: 'Trastorno del Espectro Autista / CEA', nee: 'NEEP', fu: 'TEA' },
   { id: 'DI', label: 'Discapacidad Intelectual', nee: 'NEEP', fu: 'DI' },
@@ -203,7 +203,7 @@ function casoNuevo(fijos = FIJOS) {
     est: { nombre: '', social: '', rut: '', fnac: '', sexo: '', curso: '', dir: '', tel: '' },
     estab: { ...FIJOS.estab, ...fijos.estab }, apo: { nombre: '', parentesco: '', tel: '' },
     prof: JSON.parse(JSON.stringify({ ...FIJOS.prof, ...fijos.prof })), docente: { nombre: '', asig: '' },
-    dx: { ids: [], sub: { di: '', tel: '' }, fecha: '', entidad: '', cambios: null, mantiene: null, requiere: null },
+    dx: { ids: [], sub: { di: '', tel: '', tdah: '' }, fecha: '', entidad: '', cambios: null, mantiene: null, requiere: null },
     motivo: 'reevaluacion', motivoOtro: '', hist: { tray: '', repi: null, repiCurso: '', previos: '' },
     ev: { min: '', paciL: '', paciT: '', notas: [], citadas: '', asistidas: '', horas: '', asis: '' },
     ins: [], adj: {}, pauta: { fecha: '', ped: Array(10).fill(null), soc: Array(10).fill(null) },
@@ -371,6 +371,13 @@ const R = {
   fu_fil_int: (x) => { const a = x.chips('fil_razonamiento'), b = x.chips('fil_ritmo'); return x.u(x.fF([...a.F, ...b.F]), x.fD([...a.D, ...b.D]), x.fE('ritmo')) || P('chips FIL'); },
   fu_fil_ada: (x) => { const c = x.chips('autonomia'); return x.u(x.fF(c.F), x.fD(c.D), x.fE('autonomia')) || P('chips de autonomía'); },
   fu_fil_cur: (x) => x.u(R.fu_lec(x), R.fu_escri(x), R.fu_mat(x)),
+  fu_tea_soc: (x) => { const c = x.chips('tea_comunicacion'); return x.u(x.fF(c.F), x.fD(c.D)) || P('interacción social'); },
+  fu_tea_len: (x) => { const c = x.chips('tea_comunicacion'), s = x.pauta('soc'); return x.u(x.fF(c.F), x.fD(c.D), s.tot ? pautaTxt(s, 'pauta socio-comunicativa') : null) || P('lenguaje y comunicación'); },
+  fu_tea_cog: (x) => { const a = x.chips('tea_flexibilidad'), b = x.chips('tea_intereses'); return x.u(x.fF([...a.F, ...b.F]), x.fD([...a.D, ...b.D])) || P('área cognitiva'); },
+  fu_tea_sen: (x) => { const c = x.chips('tea_regulacion'); return x.u(x.fF(c.F), x.fD(c.D)) || P('procesamiento sensorial'); },
+  fu_tea_per: (x) => { const c = x.chips('tea_autonomia'); return x.u(x.fF(c.F), x.fD(c.D)) || P('desempeño personal y social'); },
+  fu_tdah: (x) => { const g = ['tdah_atencion', 'tdah_inhibicion', 'tdah_planificacion', 'tdah_regulacion'].map((i) => x.chips(i)); return x.u(x.fF(g.flatMap((c) => c.F)), x.fD(g.flatMap((c) => c.D))) || P('atención, impulsividad e hiperactividad'); },
+  fu_tel: (x) => { const g = ['tel_fonologico', 'tel_morfosintaxis', 'tel_semantica', 'tel_pragmatica'].map((i) => x.chips(i)); return x.u(x.fF(g.flatMap((c) => c.F)), x.fD(g.flatMap((c) => c.D))) || P('desarrollo del lenguaje'); },
   fu_di_con: (x) => { const c = x.chips('di_conceptual'); return x.u(x.fF(c.F), x.fD(c.D)) || P('adaptativa conceptual'); },
   fu_di_soc: (x) => { const c = x.chips('di_social'), s = x.pauta('soc'); return x.u(x.fF(c.F), x.fD(c.D), s.tot ? pautaTxt(s, 'pauta socio-comunicativa') : null); },
   fu_di_pra: (x) => { const c = x.chips('di_practica'); return x.u(x.fF(c.F), x.fD(c.D), x.fE('autonomia')) || P('adaptativa práctica'); },
@@ -393,7 +400,7 @@ const ETQ = {
   fu_av: 'I.2 Avances educativos', fu_esc: 'II.1 Contexto escolar', fu_fam: 'II.2 Contexto familiar y social',
   fu_lec: 'II.3 Lectura', fu_escri: 'II.3 Escritura', fu_mat: 'II.3 Matemática', fu_fil_int: 'II.3 Funcionamiento intelectual',
   fu_fil_ada: 'II.3 Conducta adaptativa', fu_fil_cur: 'II.3 Habilidades curriculares', fu_di_con: 'II.3 Adaptativa conceptual',
-  fu_di_soc: 'II.3 Adaptativa social', fu_di_pra: 'II.3 Adaptativa práctica', fu_est: 'III. Estrategias', fu_com: 'III. Comentarios',
+  fu_di_soc: 'II.3 Adaptativa social', fu_di_pra: 'II.3 Adaptativa práctica', fu_tea_soc: 'Área interacción social', fu_tea_len: 'Área lenguaje y comunicación', fu_tea_cog: 'Área cognitiva', fu_tea_sen: 'Procesamiento sensorial', fu_tea_per: 'Desempeño personal y social', fu_tdah: 'II.3 Atención, impulsividad e hiperactividad', fu_tel: 'III.3 Desarrollo del lenguaje', fu_est: 'III. Estrategias', fu_com: 'III. Comentarios',
 };
 function redactar(campo, caso, res) { const fn = R[campo]; if (!fn) return ''; try { return fn(ctx(caso, res)) || ''; } catch { return P('datos para ' + (ETQ[campo] || campo)); } }
 
@@ -410,8 +417,15 @@ const FU = {
   DI: { dx: 'DI', titulo: 'Discapacidad Intelectual', nee: 'NEEP', archivo: 'FU_Reevaluacion_DI_2012.docx', egreso: false,
     areas: [{ label: 'Conducta adaptativa: conceptual', campo: 'fu_di_con' }, { label: 'Conducta adaptativa: social', campo: 'fu_di_soc' }, { label: 'Conducta adaptativa: práctica', campo: 'fu_di_pra' }],
     ambitos: ['personal', 'curricular', 'medios', 'organizativo', 'familiar', 'social', 'otros'], validado: { casillas: [], campos: [] } },
-  TEA: { dx: 'TEA', titulo: 'Trastorno del Espectro Autista / CEA', nee: null, archivo: 'FU_Reevaluacion_TEA.docx', egreso: null, pendiente: true, areas: [], ambitos: ['personal', 'curricular', 'medios', 'organizativo', 'familiar', 'social', 'otros'], validado: { casillas: [], campos: [] } },
-  TDAH: { dx: 'TDAH', titulo: 'Déficit Atencional e Hiperactividad', nee: null, archivo: 'FU_Reevaluacion_TDAH.docx', egreso: null, pendiente: true, areas: [], ambitos: ['personal', 'curricular', 'medios', 'organizativo', 'familiar', 'otros'], validado: { casillas: [], campos: [] } },
+  TEA: { dx: 'TEA', titulo: 'Trastorno del Espectro Autista', nee: 'NEEP', archivo: 'FU_Reevaluacion_TEA_2012.docx', egreso: false,
+    areas: [{ label: 'Interacción social', campo: 'fu_tea_soc' }, { label: 'Lenguaje y comunicación', campo: 'fu_tea_len' }, { label: 'Cognitiva', campo: 'fu_tea_cog' }, { label: 'Procesamiento sensorial', campo: 'fu_tea_sen' }, { label: 'Desempeño personal y social', campo: 'fu_tea_per' }],
+    ambitos: ['personal', 'curricular', 'medios', 'organizativo', 'familiar', 'otros'], validado: { casillas: [], campos: [] } },
+  TDAH: { dx: 'TDAH', titulo: 'Déficit Atencional e Hiperactividad', nee: 'NEET', archivo: 'FU_Reevaluacion_TDAH_2012.docx', egreso: true,
+    areas: [{ label: 'Atención, impulsividad e hiperactividad', campo: 'fu_tdah' }],
+    ambitos: ['personal', 'curricular', 'medios', 'organizativo', 'familiar', 'otros'], validado: { casillas: [], campos: [] } },
+  TEL: { dx: 'TEL', titulo: 'Trastorno Específico del Lenguaje', nee: 'NEET', archivo: 'FU_Reevaluacion_TEL_2012.docx', egreso: true,
+    areas: [{ label: 'Desarrollo del lenguaje', campo: 'fu_tel' }],
+    ambitos: ['personal', 'curricular', 'medios', 'organizativo', 'familiar', 'otros'], validado: { casillas: [], campos: [] } },
 };
 const DOCS = {
   PS: { id: 'PS', nombre: 'Informe de Evaluación Psicopedagógica 2026', corto: 'Psicopedagógico', color: 'pet', archivo: 'Informe_Psicopedagogico_2026.docx' },
@@ -419,8 +433,9 @@ const DOCS = {
   FU_DEA: { id: 'FU_DEA', nombre: 'FU Reevaluación DEA (2012)', corto: 'FU DEA', color: 'amb', archivo: FU.DEA.archivo },
   FU_FIL: { id: 'FU_FIL', nombre: 'FU Reevaluación FIL (2012)', corto: 'FU FIL', color: 'vio', archivo: FU.FIL.archivo },
   FU_DI: { id: 'FU_DI', nombre: 'FU Reevaluación DI (2012)', corto: 'FU DI', color: 'mag', archivo: FU.DI.archivo },
-  FU_TEA: { id: 'FU_TEA', nombre: 'FU Reevaluación TEA', corto: 'FU TEA', color: 'ver', archivo: FU.TEA.archivo, pendiente: true },
-  FU_TDAH: { id: 'FU_TDAH', nombre: 'FU Reevaluación TDAH', corto: 'FU TDAH', color: 'roj', archivo: FU.TDAH.archivo, pendiente: true },
+  FU_TEA: { id: 'FU_TEA', nombre: 'FU Reevaluación TEA (2012)', corto: 'FU TEA', color: 'ver', archivo: FU.TEA.archivo },
+  FU_TDAH: { id: 'FU_TDAH', nombre: 'FU Reevaluación TDAH (2012)', corto: 'FU TDAH', color: 'roj', archivo: FU.TDAH.archivo },
+  FU_TEL: { id: 'FU_TEL', nombre: 'FU Reevaluación TEL (2012)', corto: 'FU TEL', color: 'pet', archivo: FU.TEL.archivo },
 };
 const docsDe = (c) => { const ids = ['PS', 'MU']; for (const d of c.dx.ids) { const f = FU[d] ? 'FU_' + d : null; if (f && DOCS[f] && !ids.includes(f)) ids.push(f); } return ids.map((i) => DOCS[i]); };
 const sinForm = (c) => c.dx.ids.filter((d) => !FU[d]);
@@ -705,6 +720,16 @@ function glyph(dom, run, txt) {
   fo.setAttribute('w:ascii', 'Segoe UI Symbol'); fo.setAttribute('w:hAnsi', 'Segoe UI Symbol');
   const t = dom.createElementNS(W, 'w:t'); t.setAttribute('xml:space', 'preserve'); t.textContent = txt; run.appendChild(t);
 }
+const ORDEN_RPR = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath'];
+function fmtCampo(dom, rp) { // tipografía uniforme (Arial 9 pt) con los hijos de rPr en el orden que exige el esquema de Word
+  let rf = rp.getElementsByTagName('w:rFonts')[0]; if (!rf) { rf = dom.createElementNS(W, 'w:rFonts'); rp.appendChild(rf); }
+  for (const at of ['w:ascii', 'w:hAnsi', 'w:cs']) rf.setAttribute(at, 'Arial');
+  for (const tg of ['w:sz', 'w:szCs']) { let e = rp.getElementsByTagName(tg)[0]; if (!e) { e = dom.createElementNS(W, tg); rp.appendChild(e); } e.setAttribute('w:val', '18'); }
+  for (const hl of Array.from(rp.getElementsByTagName('w:highlight'))) rp.removeChild(hl);
+  const kids = Array.from(rp.childNodes).filter((n) => n.nodeType === 1);
+  kids.sort((a, b) => ORDEN_RPR.indexOf(a.nodeName.replace('w:', '')) - ORDEN_RPR.indexOf(b.nodeName.replace('w:', '')));
+  kids.forEach((n) => rp.appendChild(n));
+}
 function textoFF(dom, ff, sp, v) {
   const ti = ff.getElementsByTagName('w:textInput')[0]; if (!ti) return false;
   let d = ti.getElementsByTagName('w:default')[0]; const old = d?.getAttribute('w:val') || '';
@@ -752,7 +777,7 @@ async function llenar(buf, plan) {
     const m = buscar(ms.filter((x) => x.tipo === 'casilla'), e.match);
     if (!m) { inf.sin.push('casilla ' + e.clave); continue; }
     if (marcar(m.ff, !!e.valor)) { inf.cas++; const sp = map.get(m.ff);
-      if (sp?.runs.length) sp.runs.forEach((r, i) => { if (i === 0) glyph(dom, r, e.valor ? '☒' : '☐'); else for (const t of Array.from(r.getElementsByTagName('w:t'))) t.textContent = ''; }); }
+      if (sp?.runs.length) sp.runs.forEach((r) => { for (const t of Array.from(r.getElementsByTagName('w:t'))) t.textContent = ''; }); /* la casilla nativa ya dibuja la marca: sin glifo extra */ }
   }
   for (const e of plan.campos || []) {
     const m = buscar(ms.filter((x) => x.tipo === 'texto'), e.match);
@@ -763,7 +788,7 @@ async function llenar(buf, plan) {
     const m = ms[e.i - 1]; if (!m) { inf.sin.push('campo #' + e.i); continue; }
     if (m.tipo === 'casilla') {
       if (marcar(m.ff, !!e.valor)) { inf.cas++; const sp = map.get(m.ff);
-        if (sp?.runs.length) sp.runs.forEach((r, i) => { if (i === 0) glyph(dom, r, e.valor ? '☒' : '☐'); else for (const t of Array.from(r.getElementsByTagName('w:t'))) t.textContent = ''; }); }
+        if (sp?.runs.length) sp.runs.forEach((r) => { for (const t of Array.from(r.getElementsByTagName('w:t'))) t.textContent = ''; }); /* la casilla nativa ya dibuja la marca: sin glifo extra */ }
     } else if (m.tipo === 'texto' && e.valor !== '' && textoFF(dom, m.ff, map.get(m.ff), String(e.valor))) inf.tex++;
   }
   if (plan.ff?.length) { // filas de alto fijo con texto largo lo recortarían: pasan a "alto mínimo" y también se asegura un tamaño legible
@@ -778,18 +803,22 @@ async function llenar(buf, plan) {
     for (const ffd of Array.from(body.getElementsByTagName('w:ffData'))) { // el run que abre el campo (y la marca de párrafo) también con tamaño legible
       const df = ffd.getElementsByTagName('w:default')[0];
       if (!ffd.getElementsByTagName('w:textInput')[0] || !(df?.getAttribute('w:val') || '').trim()) continue;
+      const val = (df?.getAttribute('w:val') || '');
+      if (val.length > 50) { // celda angosta con texto largo dentro de una fila de alto fijo: se agranda la fila
+        let tr = ffd; while (tr && tr.nodeName !== 'w:tr') tr = tr.parentNode;
+        const th = tr?.getElementsByTagName('w:trHeight')[0];
+        if (th?.getAttribute('w:hRule') === 'exact') { th.setAttribute('w:hRule', 'atLeast'); th.setAttribute('w:val', String(Math.max(Number(th.getAttribute('w:val')) || 0, Math.ceil(val.length / 38) * 230 + 150))); }
+      }
       const rb = ffd.parentNode?.parentNode; if (!rb || rb.nodeName !== 'w:r') continue;
       let rp = rb.getElementsByTagName('w:rPr')[0]; if (!rp) { rp = dom.createElementNS(W, 'w:rPr'); rb.insertBefore(rp, rb.firstChild); }
-      for (const tg of ['w:sz', 'w:szCs']) { let e = rp.getElementsByTagName(tg)[0]; if (!e) { e = dom.createElementNS(W, tg); rp.appendChild(e); } e.setAttribute('w:val', '20'); }
-      const pp = rb.parentNode?.getElementsByTagName('w:pPr')[0]?.getElementsByTagName('w:rPr')[0];
-      if (pp) for (const tg of ['w:sz', 'w:szCs']) { const e = pp.getElementsByTagName(tg)[0]; if (e && Number(e.getAttribute('w:val')) < 18) e.setAttribute('w:val', '20'); }
+      fmtCampo(dom, rp);
+      const ppr = rb.parentNode?.getElementsByTagName('w:pPr')[0];
+      if (ppr) { let pp = ppr.getElementsByTagName('w:rPr')[0]; if (!pp) { pp = dom.createElementNS(W, 'w:rPr'); ppr.appendChild(pp); } fmtCampo(dom, pp); }
     }
     for (const sp of map.values()) for (const r of sp.runs) {
       if (!r.getElementsByTagName('w:t')[0]?.textContent) continue;
       let rp = r.getElementsByTagName('w:rPr')[0]; if (!rp) { rp = dom.createElementNS(W, 'w:rPr'); r.insertBefore(rp, r.firstChild); }
-      for (const hl of Array.from(rp.getElementsByTagName('w:highlight'))) rp.removeChild(hl); // el resaltado amarillo del ejemplo no debe quedar
-      let sz = rp.getElementsByTagName('w:sz')[0]; if (!sz) { sz = dom.createElementNS(W, 'w:sz'); sz.setAttribute('w:val', '20'); rp.appendChild(sz); }
-      if (Number(sz.getAttribute('w:val')) < 18) { sz.setAttribute('w:val', '20'); const sc = rp.getElementsByTagName('w:szCs')[0]; if (sc) sc.setAttribute('w:val', '20'); }
+      fmtCampo(dom, rp);
     }
   }
   for (const e of plan.celdas || []) {
@@ -998,6 +1027,7 @@ function PasoDatos() {
         <b>{d.id}</b><span>{d.label}</span>{d.nee && <Pill c={d.nee === 'NEET' ? 'azu' : 'mag'}>{d.nee}</Pill>}</button>)}</div>
       <div className="g2">
         {k.dx.ids.includes('DI') && <Fila label="Nivel de DI (casilla)" docs={['MU']}><Sel path="dx.sub.di" ops={[{ v: 'DI_LEVE', label: 'Leve' }, { v: 'DI_MOD', label: 'Moderada' }, { v: 'DI_SEV', label: 'Severa' }, { v: 'DI_PROF', label: 'Profunda' }]} /></Fila>}
+        {k.dx.ids.includes('TDAH') && <Fila label="Tipo de déficit atencional (casilla)" docs={['FU']}><Sel path="dx.sub.tdah" ops={[{ v: 'TDA', label: 'TDA (sin hiperkinesia)' }, { v: 'TDAH', label: 'TDA-H (con hiperkinesia)' }]} /></Fila>}
         {k.dx.ids.includes('TEL') && <Fila label="Subtipo TEL (casilla)" docs={['MU']}><Sel path="dx.sub.tel" ops={[{ v: 'TEL_EXP', label: 'Expresivo' }, { v: 'TEL_MIX', label: 'Mixto' }, { v: 'TEL_REC', label: 'Receptivo' }]} /></Fila>}
         <Fila label="Emisión del diagnóstico" clave="dx.fecha"><Fec path="dx.fecha" /></Fila>
         <Fila label="Profesional/entidad" clave="dx.entidad"><Txt path="dx.entidad" /></Fila>

@@ -1,0 +1,3 @@
+Fase9 - Corrige la doble casilla en los FU.
+Reemplaza src/documentos-pie/DocumentosPie.jsx (incluye todo lo de Fase8).
+Luego: git add . && git commit -m "Corrige doble casilla en FU" && git push
